@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-template="index">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg" />
+    <title>Real human insights | MindMarket</title>
+    <script>
+      /* Start the page content download while the HTML is still parsing. */
+      (function () {
+        var path = location.pathname.replace(/\/+$/, "") || "/";
+        if (path === "/" || path === "/articles" || /^\/articles\/page\/\d+$/.test(path)) return;
+        window.__pageContentPrefetch = {
+          path: path,
+          promise: fetch("/content" + path + ".json")
+            .then(function (response) {
+              return response.ok ? response.json() : null;
+            })
+            .catch(function () {
+              return null;
+            }),
+        };
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
