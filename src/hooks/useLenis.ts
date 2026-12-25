@@ -1,58 +1,34 @@
-import { useEffect } from "react";
-import Lenis from "lenis";
+import { useEffect } from 'react';
+import Lenis from 'lenis';
 
-let lenisInstance: Lenis | null = null;
-
-/** The active Lenis instance, or null when smooth scrolling is off. */
-export function getLenis(): Lenis | null {
-  return lenisInstance;
-}
-
-/**
- * Turns on Lenis smooth scrolling for the page.
- * Lenis drives the native scroll position, so sticky elements and
- * scroll driven animations keep working without extra setup.
- */
-export function useLenis(): void {
+export function useLenis() {
   useEffect(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return;
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
 
     const lenis = new Lenis({
-      duration: 1.1,
+      duration: 1.05,
       smoothWheel: true,
-      wheelMultiplier: 1,
-      touchMultiplier: 1.4,
     });
-    lenisInstance = lenis;
-    /* Handy for debugging and visual checks from the browser console. */
-    (window as unknown as { __lenis?: Lenis }).__lenis = lenis;
-
-    let frame = 0;
-    const loop = (time: number) => {
-      lenis.raf(time);
-      frame = requestAnimationFrame(loop);
+    window.__lenis = {
+      scrollTo: (target, options) => lenis.scrollTo(target as number | string | HTMLElement, options),
+      start: () => lenis.start(),
+      stop: () => lenis.stop(),
     };
-    frame = requestAnimationFrame(loop);
+    document.documentElement.classList.add('lenis', 'lenis-smooth');
+
+    let rafId = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    };
+    rafId = requestAnimationFrame(raf);
 
     return () => {
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(rafId);
+      document.documentElement.classList.remove('lenis', 'lenis-smooth');
+      delete window.__lenis;
       lenis.destroy();
-      if (lenisInstance === lenis) lenisInstance = null;
     };
   }, []);
-}
-
-/** Scrolls to a selector or pixel offset with Lenis when it is available. */
-export function scrollToTarget(target: number | string): void {
-  const lenis = getLenis();
-  if (lenis) {
-    lenis.scrollTo(target);
-    return;
-  }
-  if (typeof target === "number") {
-    window.scrollTo({ top: target, behavior: "smooth" });
-  } else {
-    document.querySelector(target)?.scrollIntoView({ behavior: "smooth" });
-  }
 }

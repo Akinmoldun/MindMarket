@@ -1,206 +1,139 @@
-# MindMarket — React + TypeScript rebuild
+# MindMarket
 
-A 1:1 rebuild of the MindMarket site (`https://mindmarket.com/`) — the home
-page and all 179 inner pages — as a clean, editable React 19 + TypeScript
-project.
+I built **MindMarket**, a multi-page marketing and research insights web application featuring an animated home page timeline, interactive Rive animations, Lenis smooth scrolling, an articles index with filtering, an interactive study cost estimator, a contact page, the Customer-Led Strategy hub, and dedicated service, methodology, sector, and regional network pages.
 
-The original site is built with Astro, Tailwind CSS v4, Rive animations and
-Lenis smooth scrolling. This rebuild keeps the same DOM structure, class names
-and stylesheet, and rewrites the behaviour as typed React components.
+## Tech Stack
 
-## Stack
-
-| Part | Choice |
+| Layer | Technology |
 | --- | --- |
-| Core | React 19, TypeScript 5.9, Vite 7 |
-| Styling | Tailwind CSS v4 (`@tailwindcss/vite`) + the site's component CSS |
-| Animations | Framer Motion (entrances, card reveals, accordions) |
-| Rive | `@rive-app/canvas` with a local WASM runtime |
-| Smooth scroll | Lenis |
-| Icons | Inline SVG components (original artwork) + Lucide React available |
+| UI Framework | React 19 |
+| Language | TypeScript 5.9 |
+| Build Tool | Vite 7 |
+| Styling | Tailwind CSS v4 |
+| Motion | Framer Motion |
+| Vector Animations | `@rive-app/canvas` (local WASM runtime) |
+| Smooth Scrolling | Lenis |
+| Icons | Lucide React & inline SVG icons |
 
-## Run it
+## Key Features & Architecture
+
+- **Route-based code splitting**: Pages are lazy-loaded via `React.lazy` and Vite manual chunks separate `react`, `motion`, `rive`, and `lenis` bundles for faster initial load times.
+- **History API routing**: Lightweight client-side navigation intercepts internal links, scrolls smoothly to the top on route changes, and syncs page titles and meta descriptions per route.
+- **Local assets**: All fonts, images, brand logos, videos, SVGs, and Rive animations (including the WASM runtime) are served locally from `public/assets/`.
+- **Structured page data**: Inner routes (services, methodology, sectors, articles, Customer-Led Strategy hub, regional network, pricing, and legal pages) are stored as structured JSON files under `public/content/` and rendered recursively through `ContentRenderer`.
+- **Interactive components**:
+  - Preloader curtain animation (respects `prefers-reduced-motion` and smaller viewports)
+  - Desktop dropdown navigation with cursor-tracking Rive quote button and mobile drawer menu with accordions
+  - Scroll-driven parallax, progress variables, SVG path drawing on the home timeline, and manifesto word-by-word opacity reveal
+  - Horizontal marquee brand rails and card carousels
+  - Articles index with type filter controls and Escape/outside-click dismissal
+  - Interactive Study Cost Estimator on `/pricing` with live range calculation
+  - Team member detail modals on `/about-us` and client-side contact form on `/contact-us`
+  - Customer-Led Strategy hub dialogs and step tracker
+- **Prefetching**: An inline script in `index.html` starts fetching the active route's JSON payload while the HTML is still parsing.
+
+## Quick Start
 
 ```bash
+# Install dependencies
 npm install
-npm run dev        # http://localhost:3000
-npm run build      # typecheck + production build into dist/
-npm run preview    # serve the production build
-npm run typecheck  # TypeScript only
+
+# Start the development server (http://localhost:3000)
+npm run dev
+
+# Run TypeScript type checking
+npm run typecheck
+
+# Build for production
+npm run build
+
+# Preview the production build locally
+npm run preview
 ```
 
-## What is rebuilt
+### Environment Variables
 
-Every section of the home page, top to bottom:
+Host allowlisting for Vite dev/preview servers is controlled via environment variables (`VITE_ALLOWED_HOSTS` or `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`, comma-separated). No environment variables are required for local development.
 
-1. **Preloader** — the MindMarket mascot is drawn stroke by stroke on beige,
-   then the curtain lifts. Skipped on small screens and touch devices, like
-   the original.
-2. **Header** — fixed white pill bar with logo, five links with dropdown
-   panels (image card + link list), a round green menu button with three
-   image cards, and the "Get a quote" pill whose blue face is a Rive
-   animation that follows the cursor.
-3. **Mobile header and menu** — bar with quote link and burger, slide down
-   menu with accordions for Services, Methodology, Sectors and Strategy.
-4. **Hero** — green full screen headline "Real human insights" with tagline
-   "One global partner". Sticky on desktop, darkens and shrinks as the
-   timeline slides over it.
-5. **Homepage timeline** — sticky intro illustration with the flying Rive
-   characters and intro text, then the tall collage: four tilted cards
-   (red, yellow, blue, pink), nine Rive character animations, 25 SVG props
-   with small parallax, the green line that draws itself while scrolling,
-   and the end scene with characters, clouds and green hills.
-6. **Deluxe callout** — "Ready when you are!" on green. Hovering the quote
-   button pops the Rive girl up from the bottom left.
-7. **Audience parallax** — crowd photo on a warm background with two yellow
-   overlay SVGs, drifting on scroll.
-8. **Numbers stack** — sticky title and three sticky cards (60+, 400+, 50+)
-   that tilt in and stack.
-9. **Featured articles** — four article cards with tags and images.
-10. **Brands** — "Brands that choose MindMarket" with three endless rows of
-    brand pills moving at different speeds and directions.
-11. **Footer** — yellow footer with intro, quote button, link columns,
-    wave-underlined "Let's Connect", Dubai and London addresses, e-mail,
-    copyright, ESOMAR logo and LinkedIn.
+## Project Structure
 
-### Interactions
-
-- Lenis smooth scrolling.
-- Desktop dropdowns open on hover or keyboard focus; below 1000px the
-  desktop bar is replaced by the mobile one.
-- Mobile menu locks the page and animates each accordion.
-- Scroll effects live in `src/hooks/useScrollEffects.ts`:
-  `--progress` variables, the path drawing event, parallax factors and the
-  `is-inview` / `is-active` state classes.
-- Hover states for buttons, cards and links come from the original CSS.
-
-## Inner pages (179 routes)
-
-All other live pages are rebuilt: About, Articles index (`/articles` and
-`/articles/page/N`, hand-written with working type and region filters),
-26 article pages, Contact (hand-written form), Pricing (hand-written Study
-Cost Estimator), Privacy Policy, Customer-Led Strategy hub + 10 detail pages,
-Methodology, Sectors, Services, Network hub + 105 country pages, and the
-remaining service/methodology pages.
-
-- `scripts/extract-content.mjs` turns each saved live page
-  (`resources/pages/*.html`) into a typed JSON tree in `public/content/`
-  plus `public/content/index.json` (path, file, template, title).
-- `src/App.tsx` routes with the History API; `src/pages/ContentPage.tsx`
-  renders the tree with `src/components/ContentRenderer.tsx`.
-- `src/hooks/usePageInteractions.ts` holds page behaviours (scroll reset,
-  anchor scroll spy, callout hover, reading ring, estimator).
-- `src/hooks/useSiteComponents.ts` holds the custom element behaviours:
-  Customer-Led Strategy hero fit, manifesto words, decision-case step
-  tracker, hub dialogs (bodies from `src/data/clsDialogs.ts`, generated by
-  `scripts/extract-cls-dialogs.mjs`), brand rails and card carousels.
-- `src/styles/pages.css` merges the inline page styles; local media lives
-  in `public/assets/media/` (mapping in `scripts/asset-map.json`).
-
-## Loading speed
-
-- The build is split by route: home, inner pages and the articles listing are
-  separate chunks, and the Rive runtime (378 kB) and the dialog bodies
-  (26 kB) load only when needed. The first paint needs about 54 kB of app
-  code (20 kB gzip) on top of React and the shared chunks.
-- `index.html` starts the download of the current page's content JSON while
-  the HTML is still parsing; the first render uses that same request.
-- `npm run preview` serves the built site. Use it to check speed; the dev
-  server compiles each file on demand and is slower.
-- Measured in Chromium at 1440×900 (production preview): content ready in
-  the DOM 0.65–1.9 s after navigation, behind the 2.5 s opening curtain that
-  matches the live site. `npm run build` output: 367 kB CSS (55 kB gzip),
-  main chunk 54 kB (20 kB gzip), React 222 kB (69 kB gzip), motion 133 kB
-  (44 kB gzip), Rive 378 kB (97 kB gzip, lazy).
-
-## Project structure
-
-```
-MindMarket/
+```text
+.
 ├── index.html
-├── package.json, tsconfig.json, vite.config.ts
+├── LICENSE
+├── package.json
+├── README.md
+├── tsconfig.json
+├── vite.config.ts
 ├── public/
-│   └── assets/            all images, logos, icons and Rive files (no CDN)
-│       ├── brands/        brand logos + ESOMAR
-│       ├── fonts/         Inter 400 / 500 / 700 (woff2)
-│       ├── images/        menu photos, article photos, audience images, favicon
-│       ├── rive/          14 .riv animations + rive.wasm
-│       └── timeline/      SVG props, clouds, hills, intro path
-├── src/
-│   ├── main.tsx           React entry
-│   ├── App.tsx            section order of the home page
-│   ├── components/
-│   │   ├── Preloader.tsx
-│   │   ├── Header.tsx            desktop navigation + dropdowns
-│   │   ├── MobileMenu.tsx
-│   │   ├── QuoteButton.tsx       Rive smiley button
-│   │   ├── Hero.tsx
-│   │   ├── HomepageTimeline.tsx  intro + collage + end scene
-│   │   ├── TimelineDecor.tsx     data lists for props, sprites, clouds, hills
-│   │   ├── TimelinePath.tsx      the drawing green line (desktop + mobile SVG)
-│   │   ├── DeluxeCallout.tsx
-│   │   ├── AudienceParallax.tsx
-│   │   ├── NumbersStack.tsx
-│   │   ├── FeaturedArticles.tsx
-│   │   ├── BrandsSection.tsx     marquee rails
-│   │   ├── Footer.tsx
-│   │   ├── CtaButton.tsx         pill button used in many sections
-│   │   ├── RiveArt.tsx           one Rive canvas with reveal + on-screen play
-│   │   └── Icons.tsx             inline SVGs from the live page
-│   ├── data/site.ts       all copy, links, images and lists (typed)
-│   ├── hooks/
-│   │   ├── useLenis.ts
-│   │   └── useScrollEffects.ts
-│   ├── lib/rive.ts        points the Rive runtime at the local WASM file
-│   ├── styles/
-│   │   ├── index.css      Tailwind v4 theme tokens, local fonts, small helpers
-│   │   └── site.css       component styles derived from the live stylesheet
-│   └── types/jsx.d.ts
-├── resources/             captured source material (see below)
-└── evidence/              screenshots, notes and provenance
+│   ├── assets/
+│   │   ├── brands/
+│   │   ├── customer-led-strategy/
+│   │   ├── fonts/
+│   │   ├── hero/
+│   │   ├── hero-deluxe/
+│   │   ├── images/
+│   │   ├── media/
+│   │   ├── pricing/
+│   │   ├── rive/
+│   │   ├── team/
+│   │   └── timeline/
+│   └── content/
+│       ├── index.json
+│       ├── about-us.json
+│       ├── articles.json
+│       ├── articles/
+│       ├── contact-us.json
+│       ├── customer-led-strategy.json
+│       ├── customer-led-strategy/
+│       ├── methodology.json
+│       ├── methodology/
+│       ├── moderation.json
+│       ├── network.json
+│       ├── network/
+│       ├── participant-recruitment.json
+│       ├── pricing.json
+│       ├── privacy-policy.json
+│       ├── sectors.json
+│       ├── sectors/
+│       ├── services.json
+│       └── synthetic-users-real-people.json
+└── src/
+    ├── App.tsx
+    ├── main.tsx
+    ├── components/
+    │   ├── ContactForm.tsx
+    │   ├── ContentRenderer.tsx
+    │   ├── Icons.tsx
+    │   ├── Preloader.tsx
+    │   ├── RiveArt.tsx
+    │   └── TeamMemberModal.tsx
+    ├── data/
+    │   ├── homeNodes.json
+    │   └── icons.json
+    ├── hooks/
+    │   ├── useLenis.ts
+    │   ├── useMenuInteractions.ts
+    │   ├── useScrollEffects.ts
+    │   └── useSiteComponents.ts
+    ├── lib/
+    │   ├── rive.ts
+    │   └── router.ts
+    ├── pages/
+    │   ├── ContentPage.tsx
+    │   └── HomePage.tsx
+    ├── styles/
+    │   ├── index.css
+    │   ├── missing-pages.css
+    │   └── site.css
+    └── types/
+        └── jsx.d.ts
 ```
 
-## How the styles work
+## Author
 
-`src/styles/site.css` holds the component rules from the live site
-(`.c-hero-home`, `.c-menu-desktop`, `.c-homepage-timeline`, `.c-tile-animated`,
-`.c-numbers-stack`, `.c-article-card`, `.c-footer`, `.c-preloader`, design
-tokens, typography classes and the utility classes the original markup uses).
-It was prettified and the font URLs were pointed to `/assets/fonts/`.
+**Akinmoladun** — [https://github.com/Akinmoldun/](https://github.com/Akinmoldun/)
 
-`src/styles/index.css` imports Tailwind, declares the same design tokens as
-`@theme` variables (colours, fluid text, breakpoints, radii, easing) and the
-local `@font-face` rules. Components use the original Tailwind classes plus
-the `c-*` classes, so layout stays pixel-matched.
+## License
 
-New classes used only by this rebuild (for example the group-hover slide of
-the callout girl) are generated by Tailwind from the TSX files.
-
-## Assets
-
-All assets are local under `public/assets/` (about 9 MB including the Rive
-WASM runtime). No image, font, Rive file or script is loaded from an external
-CDN. Source URLs and the original file names are recorded in
-[evidence/notes.md](evidence/notes.md).
-
-## Notes and limits
-
-- **All 179 live routes are built.** Inner page content is generated from the
-  captured live pages; run `node scripts/extract-content.mjs` after changing
-  `resources/pages/`. Titles, heights and links match the live site (see
-  `evidence/notes.md`).
-- **Cookie banner not rebuilt.** The original uses a third-party consent tool
-  (CookieConsent) and loads analytics tags (Google Tag Manager, Meta Pixel,
-  LinkedIn Insight, Microsoft Ads UET). None of those scripts are copied.
-  "Cookie Preferences" in the footer is a button without behaviour.
-- **Rive runtime is local.** The original loads `rive.wasm` from a CDN; here
-  the file is in `public/assets/rive/rive.wasm`.
-- **Scroll engine.** The original uses a bundled scroll library plus GSAP.
-  This rebuild uses Lenis + a small scroll hook in
-  `src/hooks/useScrollEffects.ts`. Section positions, heights, the path draw,
-  sticky cards, parallax and state classes match at 1440×900 and 390×844.
-- **Pause on hidden tab.** Rive canvases stop rendering off screen; if the
-  character animations look frozen in a background tab, open the tab again.
-- **Evidence screenshots** in `evidence/screenshots/` compare the live site
-  (`desk-*.png`, `d-*.png`) with the rebuild (`clone-desk-*.png`,
-  `clone-mobile-*.png`, `clone-menu-services.png`, `clone-callout-hover.png`).
+This project is licensed under the MIT License — see [./LICENSE](./LICENSE) for details.

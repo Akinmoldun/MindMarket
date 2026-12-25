@@ -1,17 +1,15 @@
-type RiveModule = typeof import("@rive-app/canvas");
+let rivePromise: Promise<typeof import('@rive-app/canvas')> | null = null;
+let wasmConfigured = false;
 
-let modulePromise: Promise<RiveModule> | null = null;
-
-/**
- * The Rive canvas runtime is large, so it loads on demand. Its WebAssembly file
- * comes from our local copy instead of a CDN.
- */
-export function loadRive(): Promise<RiveModule> {
-  if (!modulePromise) {
-    modulePromise = import("@rive-app/canvas").then((module) => {
-      module.RuntimeLoader.setWasmUrl("/assets/rive/rive.wasm");
-      return module;
+export function loadRive(): Promise<typeof import('@rive-app/canvas')> {
+  if (!rivePromise) {
+    rivePromise = import('@rive-app/canvas').then((mod) => {
+      if (!wasmConfigured) {
+        mod.RuntimeLoader.setWasmUrl('/assets/rive/rive.wasm');
+        wasmConfigured = true;
+      }
+      return mod;
     });
   }
-  return modulePromise;
+  return rivePromise;
 }

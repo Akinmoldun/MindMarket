@@ -1,211 +1,251 @@
-import { createElement, Fragment, type CSSProperties, type ReactNode } from "react";
-import type { ContentChild, ContentNode, ImgNode, RiveNode, TeamMemberNode, VideoNode } from "../content/types";
-import { AutoVideo } from "./AutoVideo";
-import { ContactForm } from "./ContactForm";
-import { RiveArt } from "./RiveArt";
-import { TeamMemberModal } from "./TeamMemberModal";
+import { createElement, Fragment, type CSSProperties, type ReactNode } from 'react';
+import { RiveArt } from './RiveArt';
+import { TeamMemberModal } from './TeamMemberModal';
+import { ContactForm } from './ContactForm';
+import { handleAnchorClick } from '../lib/router';
 
-/** SVG / HTML attributes that React expects in camelCase. */
-const CAMEL: Record<string, string> = {
-  viewbox: "viewBox",
-  preserveaspectratio: "preserveAspectRatio",
-  gradientunits: "gradientUnits",
-  gradienttransform: "gradientTransform",
-  patternunits: "patternUnits",
-  patterntransform: "patternTransform",
-  clippathunits: "clipPathUnits",
-  maskunits: "maskUnits",
-  maskcontentunits: "maskContentUnits",
-  filterunits: "filterUnits",
-  primitiveunits: "primitiveUnits",
-  spreadmethod: "spreadMethod",
-  stddeviation: "stdDeviation",
-  basefrequency: "baseFrequency",
-  numoctaves: "numOctaves",
-  stopcolor: "stopColor",
-  stopopacity: "stopOpacity",
-  floodcolor: "floodColor",
-  floodopacity: "floodOpacity",
-  pathlength: "pathLength",
-  textanchor: "textAnchor",
-  fontfamily: "fontFamily",
-  fontsize: "fontSize",
-  fontweight: "fontWeight",
-  dominantbaseline: "dominantBaseline",
-  clippath: "clipPath",
-  markerwidth: "markerWidth",
-  markerheight: "markerHeight",
-  markerunits: "markerUnits",
-  refx: "refX",
-  refy: "refY",
-  startoffset: "startOffset",
-  lengthadjust: "lengthAdjust",
-  textlength: "textLength",
-  attributename: "attributeName",
-  calcmode: "calcMode",
-  keytimes: "keyTimes",
-  keysplines: "keySplines",
-  repeatcount: "repeatCount",
-  "xlink:href": "xlinkHref",
-  "xml:space": "xmlSpace",
-  "xml:lang": "xmlLang",
-  viewtarget: "viewTarget",
-  colormatrix: "colorMatrix",
+export interface ContentNode {
+  t: string;
+  c?: string;
+  a?: Record<string, string>;
+  k?: ContentChild[];
+  src?: string;
+  alt?: string;
+  loading?: string;
+  title?: string;
+  style?: string;
+  w?: number | string;
+  h?: number | string;
+  custom?: boolean;
+  wrap?: string;
+  inner?: string;
+  canvas?: string;
+  reveal?: boolean;
+  delay?: number;
+  tx?: string;
+  loop?: boolean;
+  poster?: string;
+  sources?: { src: string; type?: string }[];
+  data?: string;
+}
+
+export type ContentChild = string | ContentNode;
+
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+
+const ATTR_MAP: Record<string, string> = {
+  class: 'className',
+  for: 'htmlFor',
+  tabindex: 'tabIndex',
+  readonly: 'readOnly',
+  maxlength: 'maxLength',
+  minlength: 'minLength',
+  colspan: 'colSpan',
+  rowspan: 'rowSpan',
+  autocomplete: 'autoComplete',
+  autofocus: 'autoFocus',
+  novalidate: 'noValidate',
+  crossorigin: 'crossOrigin',
+  referrerpolicy: 'referrerPolicy',
+  srcset: 'srcSet',
+  'stroke-width': 'strokeWidth',
+  'stroke-linecap': 'strokeLinecap',
+  'stroke-linejoin': 'strokeLinejoin',
+  'stroke-dasharray': 'strokeDasharray',
+  'stroke-dashoffset': 'strokeDashoffset',
+  'stroke-miterlimit': 'strokeMiterlimit',
+  'stroke-opacity': 'strokeOpacity',
+  'fill-rule': 'fillRule',
+  'fill-opacity': 'fillOpacity',
+  'clip-rule': 'clipRule',
+  'clip-path': 'clipPath',
+  'stop-color': 'stopColor',
+  'stop-opacity': 'stopOpacity',
+  'gradient-units': 'gradientUnits',
+  gradientunits: 'gradientUnits',
+  gradienttransform: 'gradientTransform',
+  preserveaspectratio: 'preserveAspectRatio',
+  viewbox: 'viewBox',
+  'xml:space': 'xmlSpace',
+  'xmlns:xlink': 'xmlnsXlink',
+  'xlink:href': 'xlinkHref',
 };
 
-const RENAME: Record<string, string> = {
-  for: "htmlFor",
-  tabindex: "tabIndex",
-  colspan: "colSpan",
-  rowspan: "rowSpan",
-  readonly: "readOnly",
-  maxlength: "maxLength",
-  minlength: "minLength",
-  autocomplete: "autoComplete",
-  autofocus: "autoFocus",
-  novalidate: "noValidate",
-  srcset: "srcSet",
-  crossorigin: "crossOrigin",
-  datetime: "dateTime",
-  contenteditable: "contentEditable",
-  spellcheck: "spellCheck",
-  inputmode: "inputMode",
-  enterkeyhint: "enterKeyHint",
+const TAG_MAP: Record<string, string> = {
+  lineargradient: 'linearGradient',
+  radialgradient: 'radialGradient',
+  clippath: 'clipPath',
+  textpath: 'textPath',
+  foreignobject: 'foreignObject',
+  fecolormatrix: 'feColorMatrix',
+  fegaussianblur: 'feGaussianBlur',
 };
 
-const BOOL = new Set([
-  "open",
-  "disabled",
-  "hidden",
-  "muted",
-  "loop",
-  "autoplay",
-  "playsinline",
-  "controls",
-  "required",
-  "selected",
-  "multiple",
-  "allowfullscreen",
-  "reversed",
-  "default",
-  "inert",
-  "checked",
-  "novalidate",
+const BOOLEAN_ATTRS = new Set([
+  'checked',
+  'disabled',
+  'required',
+  'multiple',
+  'selected',
+  'readOnly',
+  'autoFocus',
+  'noValidate',
+  'open',
+  'loop',
+  'muted',
+  'playsInline',
+  'autoPlay',
+  'controls',
 ]);
 
-const DROP = new Set(["xmlns:xlink", "fetchpriority", "decoding"]);
-
-export function parseStyle(style: string): CSSProperties {
+function parseStyle(raw: string): CSSProperties {
   const out: Record<string, string> = {};
-  for (const decl of style.split(";")) {
-    const i = decl.indexOf(":");
-    if (i < 0) continue;
-    const prop = decl.slice(0, i).trim();
-    const value = decl.slice(i + 1).trim();
-    if (!prop) continue;
-    if (prop.startsWith("--")) out[prop] = value;
-    else out[prop.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase())] = value;
+  for (const part of raw.split(';')) {
+    const colon = part.indexOf(':');
+    if (colon === -1) continue;
+    const prop = part.slice(0, colon).trim();
+    const val = part.slice(colon + 1).trim();
+    if (!prop || !val) continue;
+    if (prop.startsWith('--')) {
+      out[prop] = val;
+    } else {
+      const camel = prop.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
+      out[camel] = val;
+    }
   }
   return out as CSSProperties;
 }
 
-function buildProps(node: { c?: string; a?: Record<string, string> }, tag: string): Record<string, unknown> {
-  const props: Record<string, unknown> = {};
-  if (node.c) props.className = node.c;
-  const a = node.a;
-  if (!a) return props;
-  for (const [rawKey, value] of Object.entries(a)) {
-    if (rawKey === "class") continue;
-    if (DROP.has(rawKey)) continue;
-    if (rawKey === "style") {
-      props.style = parseStyle(value);
-      continue;
+function renderNode(node: ContentChild, key: number | string): ReactNode {
+  if (typeof node === 'string') return node;
+  if (!node || typeof node !== 'object' || !node.t) return null;
+
+  if (node.t === 'Rive' && node.src) {
+    return (
+      <RiveArt
+        key={key}
+        src={node.src}
+        wrap={node.wrap}
+        inner={node.inner}
+        canvas={node.canvas}
+        reveal={node.reveal}
+        delay={node.delay}
+        tx={node.tx}
+      />
+    );
+  }
+
+  if (node.t === 'TeamMemberModal') {
+    return <TeamMemberModal key={key} data={node.data} />;
+  }
+
+  if (node.t === 'ContactForm') {
+    return <ContactForm key={key} />;
+  }
+
+  const tag = TAG_MAP[node.t] ?? node.t;
+  const isCustom = node.custom || tag.includes('-');
+  const props: Record<string, unknown> = { key };
+
+  if (node.c) {
+    props.className = node.c;
+  }
+
+  if (node.style) {
+    props.style = parseStyle(node.style);
+  }
+
+  if (node.t === 'img') {
+    if (node.src) props.src = node.src;
+    props.alt = node.alt ?? '';
+    if (node.loading === 'lazy' || node.loading === 'eager') props.loading = node.loading;
+    if (node.title) props.title = node.title;
+    if (node.w !== undefined) props.width = node.w;
+    if (node.h !== undefined) props.height = node.h;
+  }
+
+  if (node.t === 'video') {
+    if (node.poster) props.poster = node.poster;
+    if (node.w !== undefined) props.width = node.w;
+    if (node.h !== undefined) props.height = node.h;
+    if (node.loop) {
+      props.loop = true;
+      props.muted = true;
+      props.playsInline = true;
+      props.autoPlay = true;
     }
-    if (rawKey === "onclick") {
-      /* The live site opens team member modals with window.dispatchEvent(new CustomEvent(name)). */
-      const eventName = /new CustomEvent\(['"]([^'"]+)['"]\)/.exec(value)?.[1];
-      if (eventName) {
-        props.onClick = () => window.dispatchEvent(new CustomEvent(eventName));
+  }
+
+  if (node.a) {
+    for (const [rawKey, rawVal] of Object.entries(node.a)) {
+      if (rawKey === 'style') {
+        props.style = { ...(props.style as object | undefined), ...parseStyle(String(rawVal)) };
+        continue;
       }
-      continue;
-    }
-    if (rawKey.startsWith("on")) continue;
-    const key = CAMEL[rawKey] || RENAME[rawKey] || rawKey;
-    if (BOOL.has(rawKey)) {
-      props[key] = value === "" ? true : value !== "false";
-      continue;
-    }
-    props[key] = value;
-  }
-  if (tag === "input" && "value" in props && !props.readOnly) {
-    const type = String(props.type || "text");
-    if (type !== "checkbox" && type !== "radio") props.readOnly = true;
-  }
-  return props;
-}
+      if (rawKey === 'onclick') {
+        const m = String(rawVal).match(/open-team-member-modal-([^'"]+)/);
+        if (m) {
+          const eventName = `open-team-member-modal-${m[1]}`;
+          props.onClick = () => window.dispatchEvent(new CustomEvent(eventName));
+        }
+        continue;
+      }
+      if (rawKey === 'class') {
+        props.className = rawVal;
+        continue;
+      }
+      if (rawKey === 'focusable' && isCustom) continue;
 
-function renderChildren(children: ContentChild[] | undefined, keyPrefix: string): ReactNode[] {
-  if (!children) return [];
-  return children.map((child, index) => renderChild(child, `${keyPrefix}-${index}`));
-}
-
-export function renderChild(node: ContentChild, key: string): ReactNode {
-  if (typeof node === "string") return node;
-  return renderNode(node, key);
-}
-
-export function renderNode(node: ContentNode, key: string): ReactNode {
-  switch (node.t) {
-    case "Rive": {
-      const rive = node as RiveNode;
-      return (
-        <RiveArt
-          key={key}
-          src={rive.src}
-          className={rive.wrap}
-          innerClassName={rive.inner}
-          canvasClassName={rive.canvas}
-          reveal={rive.reveal !== false}
-          revealDelay={rive.delay ?? 0.15}
-          revealTranslateX={rive.tx ?? "0%"}
-          pointerEventsNone={false}
-        />
-      );
-    }
-    case "video":
-      return <AutoVideo key={key} {...(node as VideoNode)} />;
-    case "img": {
-      const img = node as ImgNode;
-      return (
-        <img
-          key={key}
-          src={img.src}
-          alt={img.alt ?? ""}
-          className={img.c}
-          width={img.w}
-          height={img.h}
-          loading={img.loading === "eager" ? "eager" : "lazy"}
-          decoding="async"
-          title={img.title}
-          style={img.style ? parseStyle(img.style) : undefined}
-        />
-      );
-    }
-    case "ContactForm":
-      return <ContactForm key={key} />;
-    case "TeamMemberModal":
-      return <TeamMemberModal key={key} data={(node as TeamMemberNode).data} />;
-    default: {
-      const el = node as { t: string; c?: string; a?: Record<string, string>; k?: ContentChild[] };
-      const props = buildProps(el, el.t);
-      props.key = key;
-      const children = el.k ? renderChildren(el.k, key) : [];
-      return createElement(el.t, props, ...(children.length ? children : []));
+      const mapped = ATTR_MAP[rawKey] ?? rawKey;
+      if (BOOLEAN_ATTRS.has(mapped)) {
+        props[mapped] = rawVal === '' || rawVal === 'true' || rawVal === mapped;
+        // Avoid React controlled input warning for checked checkboxes inside rendered filter forms
+        if (mapped === 'checked' && tag === 'input') {
+          delete props.checked;
+          props.defaultChecked = rawVal === '' || rawVal === 'true' || rawVal === 'checked';
+        }
+        continue;
+      }
+      if (mapped === 'value' && (tag === 'input' || tag === 'textarea' || tag === 'select')) {
+        if (node.a.type === 'checkbox' || node.a.type === 'radio') {
+          props.value = rawVal;
+        } else {
+          props.defaultValue = rawVal;
+        }
+        continue;
+      }
+      props[mapped] = rawVal;
     }
   }
+
+  if (tag === 'a') {
+    const href = typeof props.href === 'string' ? props.href : undefined;
+    const target = typeof props.target === 'string' ? props.target : undefined;
+    props.onClick = (e: React.MouseEvent<HTMLAnchorElement>) => handleAnchorClick(e, href, target);
+  }
+
+  if (tag === 'video' && node.sources?.length) {
+    const sourceEls = node.sources.map((s, idx) =>
+      createElement('source', { key: idx, src: s.src, type: s.type })
+    );
+    return createElement(tag, props, sourceEls);
+  }
+
+  if (VOID_TAGS.has(tag)) {
+    return createElement(tag, props);
+  }
+
+  const children = node.k?.length
+    ? node.k.map((child, idx) => renderNode(child, idx))
+    : undefined;
+
+  return createElement(tag, props, children);
 }
 
-/** Renders a list of content nodes (one page section or the whole page body). */
-export function ContentRenderer({ nodes }: { nodes: ContentChild[] }) {
-  return <Fragment>{renderChildren(nodes, "n")}</Fragment>;
+export function ContentRenderer({ nodes }: { nodes: ContentChild | ContentChild[] }) {
+  if (!nodes) return null;
+  if (Array.isArray(nodes)) {
+    return <Fragment>{nodes.map((n, i) => renderNode(n, i))}</Fragment>;
+  }
+  return <Fragment>{renderNode(nodes, 0)}</Fragment>;
 }

@@ -1,24 +1,28 @@
-import { AudienceParallax } from "../components/AudienceParallax";
-import { DeluxeCallout } from "../components/DeluxeCallout";
-import { FeaturedArticles } from "../components/FeaturedArticles";
-import { Footer } from "../components/Footer";
-import { Hero } from "../components/Hero";
-import { HomepageTimeline } from "../components/HomepageTimeline";
-import { NumbersStack } from "../components/NumbersStack";
-import { useScrollEffects } from "../hooks/useScrollEffects";
+import homeNodes from '../data/homeNodes.json';
+import { ContentRenderer, type ContentChild } from '../components/ContentRenderer';
 
-/** The home page sections, top to bottom. */
-export function HomePage() {
-  useScrollEffects();
+export default function HomePage() {
+  const sections = homeNodes as unknown as {
+    hero: ContentChild;
+    timeline: ContentChild;
+    deluxeCallout: ContentChild;
+    audience: ContentChild;
+    numbers: ContentChild;
+    articlesAndBrands: ContentChild;
+    footer: ContentChild;
+  };
+
   return (
-    <>
-      <Hero />
-      <HomepageTimeline />
-      <DeluxeCallout />
-      <AudienceParallax />
-      <NumbersStack />
-      <FeaturedArticles />
-      <Footer />
-    </>
+    <div className="transition-slide">
+      <div className="transition-inner">
+        <ContentRenderer nodes={sections.hero} />
+        <ContentRenderer nodes={sections.timeline} />
+        <ContentRenderer nodes={sections.deluxeCallout} />
+        <ContentRenderer nodes={sections.audience} />
+        <ContentRenderer nodes={sections.numbers} />
+        <ContentRenderer nodes={sections.articlesAndBrands} />
+        <ContentRenderer nodes={sections.footer} />
+      </div>
+    </div>
   );
 }

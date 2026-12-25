@@ -1,149 +1,123 @@
-import { useEffect } from "react";
-import { getLenis } from "./useLenis";
+import { useEffect } from 'react';
 
-type ProgressMode = "self" | "enter" | "stack";
-
-interface ProgressEntry {
-  el: HTMLElement;
-  mode: ProgressMode;
-}
-
-interface ParallaxEntry {
-  el: HTMLElement;
-  speed: number;
-}
-
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
-
-/**
- * The small scroll engine behind the page animations.
- *
- * It reads a few data attributes that are set by the components:
- *  - data-css-progress="self"  : 0 at the top of the page -> 1 after one element height
- *  - data-css-progress="enter" : 0 when the element enters -> 1 when it leaves
- *  - data-css-progress="stack" : 0 at the bottom edge -> 1 when its top reaches 40% of the viewport
- *  - data-path-progress        : scroll progress of the long timeline path
- *  - data-parallax="0.05"      : small vertical parallax factor
- *  - data-inview               : adds .is-inview while the element is in view
- *  - data-active-inview        : adds .is-active while the element is in view
- *  - data-once-inview          : like data-inview, but the class stays
- */
-export function useScrollEffects(): void {
+export function useScrollEffects(routeKey: string) {
   useEffect(() => {
-    const progressEls: ProgressEntry[] = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-css-progress]"),
-    ).map((el) => ({ el, mode: (el.dataset.cssProgress as ProgressMode) || "enter" }));
-
-    const pathEl = document.querySelector<HTMLElement>("[data-path-progress]");
-
-    const parallaxEls: ParallaxEntry[] = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-parallax]"),
-    ).map((el) => ({ el, speed: parseFloat(el.dataset.parallax || "0") }));
-
-    /* Elements that get a state class when they enter the viewport. */
-    const inViewTargets = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-inview], [data-once-inview], [data-active-inview]"),
-    );
-
-    const observer = new IntersectionObserver(
+    const inviewEls = Array.from(document.querySelectorAll<HTMLElement>('[data-scroll], [data-inview], [data-once-inview]'));
+    const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           const el = entry.target as HTMLElement;
-          if (el.hasAttribute("data-once-inview")) {
-            if (entry.isIntersecting) el.classList.add("is-inview");
-            continue;
+          const repeat = el.hasAttribute('data-scroll-repeat');
+          if (entry.isIntersecting) {
+            el.classList.add('is-inview');
+          } else if (repeat) {
+            el.classList.remove('is-inview');
           }
-          if (el.hasAttribute("data-active-inview")) {
-            el.classList.toggle("is-active", entry.isIntersecting);
-            continue;
-          }
-          el.classList.toggle("is-inview", entry.isIntersecting);
         }
       },
-      { rootMargin: "0px 0px -20% 0px", threshold: 0 },
+      { rootMargin: '0px 0px -15% 0px', threshold: 0.01 }
     );
-    inViewTargets.forEach((el) => observer.observe(el));
+    inviewEls.forEach((el) => io.observe(el));
 
-    let lastPath = -1;
+    // Also mark above-the-fold elements immediately
+    const vh = window.innerHeight || 900;
+    inviewEls.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.top < vh * 0.95 && r.bottom > 0) {
+        el.classList.add('is-inview');
+      }
+    });
+
+    const parallaxEls = Array.from(document.querySelectorAll<HTMLElement>('[data-parallax], [data-scroll-speed]'));
+    const progressEls = Array.from(document.querySelectorAll<HTMLElement>('[data-css-progress]'));
+    const pathEls = Array.from(document.querySelectorAll<SVGGeometryElement>('.c-homepage-timeline svg path[data-path], .c-homepage-timeline_path path'));
+
+    // Prepare timeline SVG stroke dash lengths
+    const pathLengths = pathEls.map((p) => {
+      try {
+        const len = p.getTotalLength();
+        p.style.strokeDasharray = `${len}`;
+        return len;
+      } catch {
+        return 0;
+      }
+    });
+
+    let rafPending = false;
+    const isDesktop = () => window.innerWidth >= 1000;
 
     const update = () => {
-      const vh = window.innerHeight;
+      rafPending = false;
+      const winH = window.innerHeight || 900;
 
-      for (const { el, mode } of progressEls) {
-        const rect = el.getBoundingClientRect();
-        let progress = 0;
-        if (mode === "self") {
-          progress = clamp01(-rect.top / Math.max(rect.height, 1));
-        } else if (mode === "stack") {
-          progress = clamp01((vh - rect.top) / (vh * 0.6));
+      // Update CSS --progress vars
+      for (const el of progressEls) {
+        const r = el.getBoundingClientRect();
+        const mode = el.getAttribute('data-css-progress');
+        let p = 0;
+        if (mode === 'enter') {
+          p = 1 - r.top / winH;
         } else {
-          /*
-           * Elements below the fold keep their natural style until they start
-           * to enter (the live site only writes --progress from that moment).
-           */
-          if (el.hasAttribute("data-hold-progress") && rect.top > vh) {
-            if (el.style.getPropertyValue("--progress")) el.style.removeProperty("--progress");
-            continue;
-          }
-          progress = clamp01((vh - rect.top) / Math.max(vh + rect.height, 1));
+          const total = winH + r.height;
+          p = total > 0 ? (winH - r.top) / total : 0;
         }
-        el.style.setProperty("--progress", progress.toFixed(4));
+        p = Math.max(0, Math.min(1, p));
+        el.style.setProperty('--progress', p.toFixed(4));
       }
 
-      if (pathEl) {
-        const rect = pathEl.getBoundingClientRect();
-        const lead = vh * 0.73;
-        const progress = clamp01((lead - rect.top) / Math.max(rect.height - vh * 0.27, 1));
-        const rounded = Math.round(progress * 1000) / 1000;
-        if (rounded !== lastPath) {
-          lastPath = rounded;
-          window.dispatchEvent(
-            new CustomEvent("pathProgress", { detail: { progress: rounded } }),
-          );
+      // Parallax transforms (desktop only to match original max-md:transform-none!)
+      if (isDesktop()) {
+        for (const el of parallaxEls) {
+          const factor = parseFloat(el.getAttribute('data-parallax') || el.getAttribute('data-scroll-speed') || '0');
+          if (!factor) continue;
+          const r = el.getBoundingClientRect();
+          const centerDelta = r.top + r.height / 2 - winH / 2;
+          const offset = Math.max(-140, Math.min(140, centerDelta * factor));
+          el.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
+        }
+      } else {
+        for (const el of parallaxEls) {
+          if (el.style.transform) el.style.transform = '';
         }
       }
 
-      for (const { el, speed } of parallaxEls) {
-        /*
-         * offsetTop ignores transforms, so the position stays stable
-         * even though we write a new transform on every frame.
-         */
-        const parent = el.offsetParent as HTMLElement | null;
-        const parentTop = parent ? parent.getBoundingClientRect().top : 0;
-        const center = parentTop + el.offsetTop + el.offsetHeight / 2;
-        const translate = -(center - vh / 2) * speed;
-        el.style.transform = `translate3d(0, ${translate.toFixed(2)}px, 0)`;
+      // Timeline path draw
+      if (pathEls.length) {
+        const timeline = document.querySelector<HTMLElement>('.c-homepage-timeline');
+        if (timeline) {
+          const r = timeline.getBoundingClientRect();
+          const progress = Math.max(0, Math.min(1, (winH * 0.7 - r.top) / Math.max(1, r.height * 0.9)));
+          pathEls.forEach((p, idx) => {
+            const len = pathLengths[idx];
+            if (!len) return;
+            p.style.strokeDashoffset = `${len * (1 - progress)}`;
+          });
+        }
+      }
+
+      // Scrolled header state
+      if (window.scrollY > 80) {
+        document.documentElement.classList.add('has-scrolled');
+      } else {
+        document.documentElement.classList.remove('has-scrolled');
       }
     };
 
-    let frame = 0;
-    const requestUpdate = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        update();
-      });
+    const schedule = () => {
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(update);
+      }
     };
 
     update();
-    window.addEventListener("scroll", requestUpdate, { passive: true });
-    window.addEventListener("resize", requestUpdate);
-    const lenis = getLenis();
-    lenis?.on("scroll", requestUpdate);
-
-    /* Fonts and images change layout after mount. */
-    const resizeObserver = new ResizeObserver(requestUpdate);
-    resizeObserver.observe(document.body);
-    const lateTimer = window.setTimeout(requestUpdate, 600);
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
 
     return () => {
-      window.removeEventListener("scroll", requestUpdate);
-      window.removeEventListener("resize", requestUpdate);
-      lenis?.off("scroll", requestUpdate);
-      resizeObserver.disconnect();
-      observer.disconnect();
-      window.clearTimeout(lateTimer);
-      if (frame) cancelAnimationFrame(frame);
+      io.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
     };
-  }, []);
+  }, [routeKey]);
 }
