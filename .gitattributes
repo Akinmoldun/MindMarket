@@ -1,0 +1,7 @@
+# Ensure GitHub language stats reflect the TypeScript/React application source
+public/** linguist-vendored
+resources/** linguist-vendored
+evidence/** linguist-vendored
+scripts/** linguist-vendored
+src/data/*.json linguist-generated
+src/styles/site.css linguist-generated

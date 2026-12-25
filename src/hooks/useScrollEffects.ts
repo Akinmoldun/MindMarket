@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-export function useScrollEffects(routeKey: string) {
+export function useScrollEffects(routeKey?: string) {
   useEffect(() => {
     const inviewEls = Array.from(document.querySelectorAll<HTMLElement>('[data-scroll], [data-inview], [data-once-inview]'));
     const io = new IntersectionObserver(

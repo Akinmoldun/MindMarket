@@ -47,6 +47,7 @@ declare module 'react' {
       'c-process-callout': CustomEl;
       'c-progress-indicator': CustomEl;
       'c-study-builder': CustomEl;
+      'c-dato-image': CustomEl;
     }
   }
 }

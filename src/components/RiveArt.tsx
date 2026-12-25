@@ -1,27 +1,41 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { loadRive } from '../lib/rive';
 
 export interface RiveArtProps {
   src: string;
   wrap?: string;
+  className?: string;
   inner?: string;
   canvas?: string;
   reveal?: boolean;
   delay?: number;
+  revealDelay?: number;
   tx?: string;
+  revealTranslateX?: string;
+  pointerEventsNone?: boolean;
   autoplay?: boolean;
 }
 
 export function RiveArt({
   src,
   wrap = '',
+  className = '',
   inner = 'h-full w-full',
   canvas = 'h-full w-full',
   reveal = false,
-  delay = 0,
+  delay,
+  revealDelay,
   tx,
+  revealTranslateX,
+  pointerEventsNone = false,
   autoplay = true,
 }: RiveArtProps) {
+  const effectiveDelay = revealDelay ?? delay ?? 0;
+  const effectiveTx = revealTranslateX ?? tx;
+  const wrapClass = [wrap, className, pointerEventsNone ? 'pointer-events-none' : '']
+    .filter(Boolean)
+    .join(' ');
+
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [revealed, setRevealed] = useState(!reveal);
@@ -46,7 +60,7 @@ export function RiveArt({
       if (revealTimer) clearTimeout(revealTimer);
       revealTimer = setTimeout(() => {
         if (!disposed) setRevealed(true);
-      }, Math.max(0, delay * 1000));
+      }, Math.max(0, effectiveDelay * 1000));
     };
 
     const ensureRive = async () => {
@@ -103,16 +117,26 @@ export function RiveArt({
       instance?.cleanup?.();
       instance = null;
     };
-  }, [src, autoplay, reveal, delay, revealed]);
+  }, [src, autoplay, reveal, effectiveDelay, revealed]);
 
-  const wrapStyle = tx
-    ? ({ transform: revealed ? 'none' : `translateX(${tx})`, opacity: revealed ? 1 : 0, transition: 'transform 0.65s cubic-bezier(0.22,1,0.36,1), opacity 0.55s ease' } as const)
-    : reveal
-      ? ({ opacity: revealed ? 1 : 0, transition: 'opacity 0.55s ease' } as const)
-      : undefined;
+  const wrapStyle: CSSProperties = {
+    ...(effectiveTx
+      ? {
+          transform: revealed ? 'none' : `translateX(${effectiveTx})`,
+          opacity: revealed ? 1 : 0,
+          transition: 'transform 0.65s cubic-bezier(0.22,1,0.36,1), opacity 0.55s ease',
+        }
+      : reveal
+        ? {
+            opacity: revealed ? 1 : 0,
+            transition: 'opacity 0.55s ease',
+          }
+        : {}),
+    ...(pointerEventsNone ? { pointerEvents: 'none' } : {}),
+  };
 
   return (
-    <div ref={wrapRef} className={`c-rive ${wrap}`} data-src={src} style={wrapStyle}>
+    <div ref={wrapRef} className={`c-rive ${wrapClass}`.trim()} data-src={src} style={wrapStyle}>
       <div className={inner}>
         <canvas ref={canvasRef} className={canvas} />
       </div>
